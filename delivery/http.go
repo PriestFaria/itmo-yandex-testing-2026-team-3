@@ -6,6 +6,15 @@ import (
 	"net/http"
 )
 
+type quoteResponse struct {
+	OrderID      string      `json:"order_id"`
+	Zone         Zone        `json:"zone"`
+	WeightGrams  int64       `json:"weight_g"`
+	DeliveryCost *int64      `json:"delivery_cost,omitempty"`
+	ReasonCode   RefusalCode `json:"reason_code,omitempty"`
+	Reason       string      `json:"reason,omitempty"`
+}
+
 func NewHandler(service *Service) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /orders/{orderID}/delivery-quote", func(w http.ResponseWriter, r *http.Request) {
@@ -22,22 +31,19 @@ func NewHandler(service *Service) http.Handler {
 			return
 		}
 
-		w.Header().Set("Content-Type", "application/json")
+		response := quoteResponse{OrderID: quote.OrderID}
 		if quote.Refusal != nil {
-			response := struct {
-				OrderID string `json:"order_id"`
-				*Refusal
-			}{quote.OrderID, quote.Refusal}
-			_ = json.NewEncoder(w).Encode(response)
-			return
+			response.Zone = quote.Refusal.Zone
+			response.WeightGrams = quote.Refusal.WeightGrams
+			response.ReasonCode = quote.Refusal.Code
+			response.Reason = quote.Refusal.Reason
+		} else {
+			response.Zone = quote.Offer.Zone
+			response.WeightGrams = quote.Offer.WeightGrams
+			response.DeliveryCost = &quote.Offer.DeliveryCost
 		}
 
-		response := struct {
-			OrderID      string `json:"order_id"`
-			Zone         Zone   `json:"zone"`
-			WeightGrams  int64  `json:"weight_g"`
-			DeliveryCost int64  `json:"delivery_cost"`
-		}{quote.OrderID, quote.Offer.Zone, quote.Offer.WeightGrams, quote.Offer.DeliveryCost}
+		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(response)
 	})
 	return mux
