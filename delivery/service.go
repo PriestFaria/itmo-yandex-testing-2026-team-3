@@ -3,6 +3,8 @@ package delivery
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 
 	"github.com/PriestFaria/itmo-yandex-testing-2026-team-3/internal/tariff"
 )
@@ -54,8 +56,10 @@ type Offer struct {
 }
 
 type Refusal struct {
-	Code   RefusalCode `json:"reason_code"`
-	Reason string      `json:"reason"`
+	Zone        Zone        `json:"zone"`
+	WeightGrams int64       `json:"weight_g"`
+	Code        RefusalCode `json:"reason_code"`
+	Reason      string      `json:"reason"`
 }
 
 type Quote struct {
@@ -74,5 +78,51 @@ func NewService(orders OrderStore, geo GeoService) *Service {
 }
 
 func (s *Service) QuoteDelivery(ctx context.Context, id string) (Quote, error) {
-	return Quote{}, ErrNotImplemented
+	order, found, err := s.orders.FindOrder(ctx, id)
+	if err != nil {
+		return Quote{}, fmt.Errorf("find order %q: %w", id, err)
+	}
+	if !found {
+		return Quote{}, ErrOrderNotFound
+	}
+
+	zone, err := s.geo.LookupZone(ctx, order.Address)
+	if err != nil {
+		return Quote{}, fmt.Errorf("%w: %w", ErrGeoUnavailable, err)
+	}
+	if !zone.Valid() {
+		return Quote{}, fmt.Errorf("%w: invalid zone %q", ErrGeoUnavailable, zone)
+	}
+
+	pickupOnly := slices.ContainsFunc(order.Items, func(item Item) bool {
+		return item.Status == PickupOnly
+	})
+	quote := Quote{OrderID: order.ID}
+	if code := tariff.Eligibility(order.WeightGrams, pickupOnly); code != "" {
+		quote.Refusal = &Refusal{
+			Zone: zone, WeightGrams: order.WeightGrams,
+			Code: code, Reason: refusalReason(code),
+		}
+		return quote, nil
+	}
+
+	cost, err := tariff.Price(zone, order.Total, order.WeightGrams)
+	if err != nil {
+		return Quote{}, fmt.Errorf("price delivery for order %q: %w", id, err)
+	}
+	quote.Offer = &Offer{Zone: zone, WeightGrams: order.WeightGrams, DeliveryCost: cost}
+	return quote, nil
+}
+
+func refusalReason(code RefusalCode) string {
+	switch code {
+	case RefusalInvalidWeight:
+		return "вес должен быть положительным"
+	case RefusalOverweight:
+		return "превышение веса"
+	case RefusalPickupOnly:
+		return "есть товар PICKUP_ONLY"
+	default:
+		return "доставка недоступна"
+	}
 }
