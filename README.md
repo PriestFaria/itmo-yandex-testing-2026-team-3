@@ -22,6 +22,11 @@ go run ./cmd/check -suite all
 
 [Кейсы отчёта и поправки по заданию](docs/cases-from-report.md)
 
+## Pull requests
+
+- [Unit и тарифы](https://github.com/PriestFaria/itmo-yandex-testing-2026-team-3/pull/1)
+- [API и сценарии A1–A4](https://github.com/PriestFaria/itmo-yandex-testing-2026-team-3/pull/2)
+
 ## API расчёта доставки
 
 `GET /orders/{orderID}/delivery-quote` ищет заказ по ID и передаёт его адрес в Geo.
