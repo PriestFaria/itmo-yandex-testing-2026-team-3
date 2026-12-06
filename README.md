@@ -22,6 +22,26 @@ go run ./cmd/check -suite all
 
 [Кейсы отчёта и поправки по заданию](docs/cases-from-report.md)
 
+## API расчёта доставки
+
+`GET /orders/{orderID}/delivery-quote` ищет заказ по ID и передаёт его адрес в Geo.
+
+Успешный расчёт возвращает HTTP 200 и JSON:
+
+```json
+{"order_id":"1","zone":"LOCAL","weight_g":7000,"delivery_cost":400}
+```
+
+При бесплатной доставке `delivery_cost` равен 0. При отказе API возвращает HTTP 200 с `reason_code` и `reason`:
+
+```json
+{"order_id":"3","zone":"REGIONAL","weight_g":35000,"reason_code":"OVERWEIGHT","reason":"превышение веса"}
+```
+
+HTTP 404 означает, что заказ не найден. HTTP 502 означает сбой Geo или неизвестную зону. При ошибке хранилища возвращается HTTP 500.
+
+Тесты A1–A4 вызывают HTTP-обработчик с настоящим расчётом тарифа, синтетическими заказами и подменой Geo. TDD-коммиты: Red `2cb0cc1`, Green `bca570f`.
+
 ## Запуск сервиса
 
 После реализации точки входа: `go run ./cmd/delivery`. В стартовой версии команда завершается с сообщением `not implemented`. Рабочий запуск с настройками и примером запроса добавляется вместе с System-вкладом.
