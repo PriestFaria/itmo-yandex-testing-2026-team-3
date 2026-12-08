@@ -24,4 +24,24 @@ go run ./cmd/check -suite all
 
 ## Запуск сервиса
 
-После реализации точки входа: `go run ./cmd/delivery`. В стартовой версии команда завершается с сообщением `not implemented`. Рабочий запуск с настройками и примером запроса добавляется вместе с System-вкладом.
+```sh
+go run ./cmd/delivery
+```
+
+Сервис слушает `127.0.0.1:8080`, при старте читает заказы из `fixtures/orders.json` и зоны из `fixtures/geo.json`; перезапуск перечитывает файлы. Стартовые заказы покрывают сценарии S1–S4: платная доставка, бесплатная доставка и два отказа (перевес, PICKUP_ONLY).
+
+Настройки флагами:
+
+- `-listen` — адрес HTTP-входа, по умолчанию `127.0.0.1:8080`;
+- `-orders` — файл заказов, по умолчанию `fixtures/orders.json`;
+- `-geo-fixture` — файл детерминированного Geo, по умолчанию `fixtures/geo.json`;
+- `-geo-url` — HTTP-endpoint Geo; непустое значение включает HTTP-адаптер вместо заглушки.
+
+Пример запроса:
+
+```sh
+go run ./cmd/delivery -listen 127.0.0.1:8080 -orders fixtures/orders.json -geo-fixture fixtures/geo.json
+curl http://127.0.0.1:8080/orders/1/delivery-quote
+```
+
+Ответ: `{"order_id":"1","zone":"LOCAL","weight_g":7000,"delivery_cost":400}`. Бизнес-отказ возвращает HTTP 200 без поля `delivery_cost`, например для заказа 3: `{"order_id":"3","zone":"REGIONAL","weight_g":35000,"reason_code":"OVERWEIGHT","reason":"превышение веса"}`.
